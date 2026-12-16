@@ -1,0 +1,27 @@
+{
+  "requests": [
+    {
+      "request_id": "01b3048f-645a-4c84-bbb0-7e697c0ea51e",
+      "received_at": "2026-12-16T02:54:44.119920+00:00",
+      "message": "Quem foram os alunos que tiveram mais tempo de IA?",
+      "category": "unmapped_request",
+      "requested_capability": "student_lookup",
+      "detected_keywords": [
+        "aluno"
+      ],
+      "mentioned_columns": [],
+      "detected_chart_type": null,
+      "detected_student_id": null,
+      "active_filters": {
+        "purpose": null,
+        "score_min": null,
+        "score_max": null
+      },
+      "available_functions": [
+        "search_student",
+        "create_chart"
+      ],
+      "review_status": "pending"
+    }
+  ]
+}
