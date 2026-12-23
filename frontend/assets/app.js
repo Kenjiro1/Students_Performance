@@ -300,7 +300,7 @@ document.querySelector("#chatForm").addEventListener("submit", async (event) => 
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "Não foi possível consultar o assistente.");
     addMessage(data.answer, "assistant");
-    if (data.intent && !data.intent.needs_clarification) {
+    if (data.intent && data.intent.chart_type && !data.intent.needs_clarification) {
       addMessage(await applyChartIntent(data.intent), "assistant");
     }
   } catch (error) {

@@ -4,7 +4,7 @@ import json
 import httpx
 
 from backend.chat_request_logger import ChatRequestLogger
-from backend.main import app
+from backend.main import app, data_service
 
 
 async def request(method, path, **kwargs):
@@ -90,6 +90,113 @@ def test_student_search_endpoint_and_chat_flow():
     ))
     assert chat_with_id.status_code == 200
     assert "S00001" in chat_with_id.json()["answer"]
+
+
+def test_chat_uses_student_ids_and_max_value_functions(monkeypatch, tmp_path):
+    log_path = tmp_path / "log" / "error_requests_chat.json"
+    monkeypatch.setattr("backend.main.chat_request_logger", ChatRequestLogger(log_path))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    ids_response = asyncio.run(request(
+        "POST",
+        "/api/chat",
+        json={"message": "Quais são os IDs dos alunos?"},
+    ))
+    assert ids_response.status_code == 200
+    assert "primeiros 20 IDs" in ids_response.json()["answer"]
+    assert "S00001" in ids_response.json()["answer"]
+    displayed_ids = ids_response.json()["answer"].split(": ", 1)[1].rstrip(".")
+    assert len(displayed_ids.split(", ")) == 20
+
+    count_response = asyncio.run(request(
+        "POST",
+        "/api/chat",
+        json={"message": "Quantos estudantes existem?"},
+    ))
+    assert count_response.status_code == 200
+    assert f"{len(data_service.get_student_ids())} alunos" in count_response.json()["answer"]
+
+    score_min = 80
+    expected_max = data_service.get_students_max_column_value(
+        "Final_Exam_Score", score_min=score_min
+    )
+    assert expected_max is not None
+    max_response = asyncio.run(request(
+        "POST",
+        "/api/chat",
+        json={
+            "message": "Qual é a maior nota final?",
+            "score_min": score_min,
+        },
+    ))
+    assert max_response.status_code == 200
+    assert max_response.json()["answer"] == (
+        f"O maior valor de nota final é {expected_max:g}."
+    )
+
+    clarification_response = asyncio.run(request(
+        "POST",
+        "/api/chat",
+        json={"message": "Qual é o maior valor?"},
+    ))
+    assert clarification_response.status_code == 200
+    assert "Informe uma coluna numérica" in clarification_response.json()["answer"]
+
+    invalid_column_response = asyncio.run(request(
+        "POST",
+        "/api/chat",
+        json={"message": "Qual é o maior valor do propósito de uso de IA?"},
+    ))
+    assert invalid_column_response.status_code == 200
+    assert "não é uma coluna numérica" in invalid_column_response.json()["answer"]
+    assert not log_path.exists()
+
+
+def test_chat_uses_average_statistics_function(monkeypatch, tmp_path):
+    log_path = tmp_path / "log" / "error_requests_chat.json"
+    monkeypatch.setattr("backend.main.chat_request_logger", ChatRequestLogger(log_path))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    score_min = 80
+    expected_average = data_service.get_average_statistics(
+        "Final_Exam_Score", score_min=score_min
+    )
+    assert expected_average is not None
+    response = asyncio.run(request(
+        "POST",
+        "/api/chat",
+        json={
+            "message": "Qual é a média da nota final?",
+            "score_min": score_min,
+        },
+    ))
+
+    assert response.status_code == 200
+    assert response.json()["intent"] == {
+        "intent": "average_column_value",
+        "column": "Final_Exam_Score",
+    }
+    assert response.json()["answer"] == (
+        f"A média de nota final é {expected_average:.2f}."
+    )
+
+    clarification_response = asyncio.run(request(
+        "POST",
+        "/api/chat",
+        json={"message": "Qual é a média?"},
+    ))
+    assert clarification_response.status_code == 200
+    assert clarification_response.json()["intent"]["needs_clarification"] is True
+    assert "Informe uma coluna numérica" in clarification_response.json()["answer"]
+
+    invalid_column_response = asyncio.run(request(
+        "POST",
+        "/api/chat",
+        json={"message": "Qual é a média do propósito de uso de IA?"},
+    ))
+    assert invalid_column_response.status_code == 200
+    assert "não é uma coluna numérica" in invalid_column_response.json()["answer"]
+    assert not log_path.exists()
 
 
 def test_chat_logs_requests_without_a_supported_function(monkeypatch, tmp_path):

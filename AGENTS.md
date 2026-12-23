@@ -53,3 +53,7 @@ Previous_GPA: Qual foi o GPA antigo.
 5. Sempre que finalizar o código aplique o DRY: Don't Repeat Yourself, para limpar o código
 6. Caso necessário crie uma classe abstrata ou classe pai para facilitar a leitura e manutencao do código
 7. Foque por enquanto apenas nos conceitos de Reliable e Maintaince, focando muito mais em Maintaince.
+8. Ao final de cada solicitação inclua 3 sugestoes de melhorias/ inclusão dentro do arquivo de /Sugestoes_Melhorias.md, e a cada fim de sugestão deve ter um campo em que eu devo informar, se seria bom ou não essa ideia e deixar reservado.
+9. Sempre que finalizar o código, faça uma revisão de código para garantir que ele esteja limpo, legível e siga os padrões estabelecidos.
+10. Documente o código de forma clara e concisa, incluindo comentários explicativos e instruções de uso, para facilitar a manutenção futura.
+11. Ao documentar o código crie um arquivo de documentacao chamado tree.json, o intuito dele é registrar a estrutura de classes e informações importantes do código, para que possamos ter uma visão geral do projeto e facilitar a manutenção e evolução do mesmo.

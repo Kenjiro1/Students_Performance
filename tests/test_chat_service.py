@@ -3,7 +3,12 @@ import json
 
 import httpx
 
-from backend.chat_service import answer_chat, parse_chart_request, parse_search_request
+from backend.chat_service import (
+    answer_chat,
+    parse_chart_request,
+    parse_data_request,
+    parse_search_request,
+)
 from backend.chat_request_logger import ChatRequestLogger
 
 
@@ -36,6 +41,116 @@ def test_search_intent_requires_or_accepts_student_id():
         "intent": "search",
         "student_id": "S00042",
     }
+
+
+def test_data_request_parser_handles_student_ids_and_column_maximum():
+    assert parse_data_request("Quais são os IDs dos alunos?") == {
+        "intent": "student_ids",
+    }
+    assert parse_data_request("Quantos estudantes existem?") == {
+        "intent": "student_count",
+    }
+    assert parse_data_request("Qual é a maior nota final?") == {
+        "intent": "max_column_value",
+        "column": "Final_Exam_Score",
+    }
+    assert parse_data_request("Qual é o maior valor?") == {
+        "intent": "max_column_value",
+        "needs_clarification": True,
+    }
+    assert parse_data_request("Qual é o maior valor do propósito de uso de IA?") == {
+        "intent": "max_column_value",
+        "needs_clarification": True,
+        "invalid_column": "AI_Usage_Purpose",
+    }
+    assert parse_data_request("Mostre os dados do aluno S00042") is None
+    assert parse_data_request("A nota foi maior que 80") is None
+    assert parse_data_request("Crie um gráfico com IDs dos alunos") is None
+
+
+def test_data_request_parser_handles_average_statistics():
+    assert parse_data_request("Qual é a média da nota final?") == {
+        "intent": "average_column_value",
+        "column": "Final_Exam_Score",
+    }
+    assert parse_data_request("Qual é a média?") == {
+        "intent": "average_column_value",
+        "needs_clarification": True,
+    }
+    assert parse_data_request("Qual é a média de horas de sono e nota final?") == {
+        "intent": "average_column_value",
+        "needs_clarification": True,
+    }
+    assert parse_data_request("Qual é a média do propósito de uso de IA?") == {
+        "intent": "average_column_value",
+        "needs_clarification": True,
+        "invalid_column": "AI_Usage_Purpose",
+    }
+    assert parse_data_request(
+        "Compare média de horas de sono com nota final"
+    ) is None
+    assert parse_data_request("Histograma da nota final") is None
+
+
+def test_chat_answers_data_requests_without_using_llm():
+    ids_result = asyncio.run(answer_chat(
+        "Quais são os IDs dos alunos?",
+        {
+            "data_intent": {"intent": "student_ids"},
+            "data_result": ["S00001", "S00002"],
+        },
+    ))
+    assert ids_result["answer"] == "A base contém 2 alunos. IDs: S00001, S00002."
+
+    max_result = asyncio.run(answer_chat(
+        "Qual é a maior nota final?",
+        {
+            "data_intent": {
+                "intent": "max_column_value",
+                "column": "Final_Exam_Score",
+            },
+            "data_result": 98.5,
+        },
+    ))
+    assert max_result["answer"] == "O maior valor de nota final é 98.5."
+
+    no_values_result = asyncio.run(answer_chat(
+        "Qual é a maior nota final?",
+        {
+            "data_intent": {
+                "intent": "max_column_value",
+                "column": "Final_Exam_Score",
+            },
+            "data_result": None,
+        },
+    ))
+    assert no_values_result["answer"] == "Não há valores disponíveis para nota final."
+
+    average_result = asyncio.run(answer_chat(
+        "Qual é a média da nota final?",
+        {
+            "data_intent": {
+                "intent": "average_column_value",
+                "column": "Final_Exam_Score",
+            },
+            "data_result": 82.345,
+        },
+    ))
+    assert average_result["answer"] == "A média de nota final é 82.34."
+
+    no_average_values_result = asyncio.run(answer_chat(
+        "Qual é a média da nota final?",
+        {
+            "data_intent": {
+                "intent": "average_column_value",
+                "column": "Final_Exam_Score",
+            },
+            "data_result": None,
+        },
+    ))
+    assert no_average_values_result["answer"] == (
+        "Não há valores disponíveis para calcular a média de nota final."
+    )
 
 
 def test_chat_formats_search_result_without_using_llm():
@@ -77,6 +192,9 @@ def test_unmatched_chat_requests_are_appended_with_categorization_fields(tmp_pat
     assert first["requested_capability"] == "data_analysis"
     assert "Sleep_Hours_Per_Night" in first["mentioned_columns"]
     assert first["review_status"] == "pending"
+    assert "get_student_ids" in first["available_functions"]
+    assert "get_students_max_column_value" in first["available_functions"]
+    assert "get_average_statistics" in first["available_functions"]
     assert second["active_filters"]["purpose"] == "Summary"
 
 

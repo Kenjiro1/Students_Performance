@@ -77,3 +77,59 @@ def test_search_returns_exact_student_and_handles_missing_id(tmp_path):
     assert service.search("S1")["Student_ID"] == "S1"
     assert service.search("s1")["Student_ID"] == "S1"
     assert service.search("S999") is None
+
+
+def test_student_ids_are_sorted_and_max_value_respects_filters(tmp_path):
+    service = make_service(tmp_path)
+
+    assert service.get_student_ids() == ["S1", "S2"]
+    assert service.get_students_max_column_value("Final_Exam_Score") == 90.0
+    assert service.get_students_max_column_value(
+        "Final_Exam_Score", purpose="Summary"
+    ) == 70.0
+    assert service.get_students_max_column_value("AI_Tools_Usage_Hours") == 1.0
+
+
+def test_student_ids_are_unique_and_sorted(tmp_path):
+    path = tmp_path / "ids.csv"
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=["Student_ID"])
+        writer.writeheader()
+        writer.writerows([
+            {"Student_ID": "S2"},
+            {"Student_ID": "S1"},
+            {"Student_ID": "S2"},
+        ])
+
+    assert DataService(path).get_student_ids() == ["S1", "S2"]
+
+
+def test_max_value_rejects_non_numeric_columns(tmp_path):
+    service = make_service(tmp_path)
+
+    try:
+        service.get_students_max_column_value("AI_Usage_Purpose")
+    except ValueError as error:
+        assert "numeric" in str(error)
+    else:
+        raise AssertionError("Expected non-numeric columns to be rejected")
+
+
+def test_average_statistics_respects_filters_and_rejects_non_numeric_columns(tmp_path):
+    service = make_service(tmp_path)
+
+    assert service.get_average_statistics("Final_Exam_Score") == 80.0
+    assert service.get_average_statistics(
+        "Final_Exam_Score", purpose="Summary"
+    ) == 70.0
+    assert service.get_average_statistics("AI_Tools_Usage_Hours") == 1.0
+    assert service.get_average_statistics(
+        "Final_Exam_Score", score_min=100
+    ) is None
+
+    try:
+        service.get_average_statistics("AI_Usage_Purpose")
+    except ValueError as error:
+        assert "numeric" in str(error)
+    else:
+        raise AssertionError("Expected non-numeric columns to be rejected")

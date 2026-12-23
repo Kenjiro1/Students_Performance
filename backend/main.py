@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .chat_service import answer_chat, parse_search_request
+from .chat_service import answer_chat, parse_data_request, parse_search_request
 from .chat_service import parse_chart_request
 from .chat_request_logger import ChatRequestLogger
 from .data_service import DataService
@@ -135,13 +135,33 @@ async def chat(request: ChatRequest) -> dict:
         ),
         "filters": filters(request.purpose, request.score_min, request.score_max),
     }
-    search_intent = parse_search_request(request.message)
+    data_intent = parse_data_request(request.message)
+    search_intent = None if data_intent else parse_search_request(request.message)
     chart_intent = parse_chart_request(request.message)
+    if data_intent:
+        context["data_intent"] = data_intent
+        if not data_intent.get("needs_clarification"):
+            if data_intent["intent"] == "max_column_value":
+                context["data_result"] = data_service.get_students_max_column_value(
+                    data_intent["column"],
+                    request.purpose,
+                    request.score_min,
+                    request.score_max,
+                )
+            elif data_intent["intent"] == "average_column_value":
+                context["data_result"] = data_service.get_average_statistics(
+                    data_intent["column"],
+                    request.purpose,
+                    request.score_min,
+                    request.score_max,
+                )
+            else:
+                context["data_result"] = data_service.get_student_ids()
     if search_intent:
         context["search_intent"] = search_intent
         if not search_intent.get("needs_clarification"):
             context["search_result"] = data_service.search(search_intent["student_id"])
-    if not search_intent and (
+    if not data_intent and not search_intent and (
         not chart_intent or chart_intent.get("unsupported_chart_type")
     ):
         chat_request_logger.log_unmatched(

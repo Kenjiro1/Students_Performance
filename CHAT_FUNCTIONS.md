@@ -1,116 +1,85 @@
-# Adicionar funções ao chat
+# Tutorial: adicionar funcionalidades ao chat
 
-Este guia descreve como conectar uma nova capacidade ao chat de forma explícita e testável. O fluxo atual separa a identificação do pedido, o acesso aos dados, a resposta da API e a atualização da interface.
+## Como o fluxo funciona hoje
 
-## Fluxo atual
+O chat não usa chamadas nativas de ferramentas do Gemini. Ele identifica intenções conhecidas no backend e executa essas operações diretamente; perguntas gerais seguem para o Gemini como fallback.
 
-1. `POST /api/chat` em `backend/main.py` recebe a mensagem e prepara o contexto com os dados e filtros atuais.
-2. `parse_search_request` e `parse_chart_request`, em `backend/chat_service.py`, identificam solicitações conhecidas.
-3. Para busca de aluno, `main.py` chama `DataService.search` e passa a intenção e o resultado para `answer_chat`.
-4. `answer_chat`, em `backend/chat_service.py`, responde diretamente para operações implementadas. Para perguntas gerais, consulta o Gemini.
-5. Se o chat gerar uma visualização ou outra mudança de interface, `frontend/assets/app.js` interpreta a intenção e chama a API apropriada.
-6. Solicitações sem função mapeada são registradas por `ChatRequestLogger` em `log/error_requests_chat.json`.
+O caminho de uma solicitação é:
 
-## Passos para adicionar uma função
+1. `POST /api/chat`, em `backend/main.py`, recebe a mensagem e prepara o contexto com os filtros atuais.
+2. Parsers em `backend/chat_service.py` identificam intenções conhecidas, como consulta de aluno, análise de dados ou gráfico.
+3. `main.py` chama o serviço responsável pela operação e coloca o resultado no contexto.
+4. `answer_chat` em `backend/chat_service.py` formata respostas determinísticas. Se não houver intenção reconhecida, pode consultar o Gemini.
+5. Solicitações não mapeadas são registradas por `ChatRequestLogger`.
+6. Para gráficos, o frontend usa a intenção retornada para chamar o endpoint e atualizar o painel.
+
+## Caminho mínimo para uma nova função
+
+Use este fluxo para uma operação determinística que responde no chat, sem alterar gráficos.
 
 ### 1. Defina o contrato
 
-Antes de codificar, registre:
+Antes de codificar, anote:
 
-- o que a função faz e quando deve ser chamada;
-- quais parâmetros são obrigatórios e quais são opcionais;
-- como pedir parâmetros ausentes ou inválidos;
-- o formato do resultado;
-- se a função apenas responde no chat ou também altera o dashboard.
+- o que a função faz e quais perguntas devem acioná-la;
+- parâmetros obrigatórios e opcionais;
+- o que responder se faltarem parâmetros ou não houver dados;
+- quais filtros ativos do painel devem ser aplicados.
 
-Mantenha a função restrita à operação pedida. Não deixe o LLM inventar valores ou executar operações que não estejam implementadas.
+Mantenha a intenção específica. Evite palavras genéricas que possam fazer uma pergunta diferente ser interpretada como essa função.
 
-### 2. Implemente a operação de dados
+### 2. Implemente a operação no serviço de dados
 
-Adicione a lógica no serviço responsável pelos dados, normalmente `DataService` em `backend/data_service.py`. A função deve receber parâmetros explícitos e retornar dados estruturados, sem depender de estado da interface.
+Adicione a lógica a `DataService` em `backend/data_service.py`. Receba valores explícitos, aplique os filtros necessários e retorne dados estruturados. Valide os parâmetros no serviço e use os erros de validação já adotados pelo projeto (`ValueError`).
 
-Se a função usa novas colunas:
+Por exemplo, as funções `get_student_ids()`, `get_students_max_column_value(...)` e `get_average_statistics(...)` são operações de dados que podem ser chamadas pelo chat; a resposta em linguagem natural é montada em outra camada.
 
-- valide que as colunas existem e têm o tipo esperado;
-- inclua aliases em `COLUMN_ALIASES` em `backend/chat_service.py`, quando necessário;
-- atualize `NUMERIC_COLUMNS` ou `metadata()` em `backend/data_service.py` se o novo comportamento depender disso.
+### 3. Reconheça a pergunta e crie uma intenção
 
-### 3. Identifique a intenção do chat
-
-Adicione um parser dedicado ou estenda o parser relacionado em `backend/chat_service.py`. O parser deve:
-
-- reconhecer frases em português e, se necessário, inglês;
-- normalizar acentos e caixa como `_normalize`;
-- retornar uma intenção estruturada com nome estável e parâmetros;
-- indicar claramente quando faltam parâmetros, em vez de executar uma consulta incompleta.
-
-Exemplo de formato:
+Em `backend/chat_service.py`, adicione ou estenda o parser relacionado. Retorne um objeto estruturado, por exemplo:
 
 ```python
 {
-    "intent": "nome_da_funcao",
+    "intent": "nome_da_operacao",
     "parametro": "valor",
 }
 ```
 
-Inclua testes para frases reconhecidas, parâmetros faltantes e mensagens que não devem corresponder à nova intenção. Evite que palavras muito genéricas capturem perguntas de outros tipos.
+Se um parâmetro estiver ausente ou for inválido, marque a intenção como necessitando de esclarecimento. Não chame a operação com dados incompletos.
 
-### 4. Conecte a intenção à operação
+Inclua testes para:
+
+- frases que devem corresponder à intenção;
+- parâmetros ausentes ou inválidos;
+- perguntas parecidas que **não** devem corresponder.
+
+### 4. Despache a intenção e prepare a resposta
 
 No endpoint `chat` em `backend/main.py`:
 
-1. interprete a intenção;
-2. se faltarem parâmetros, encaminhe a intenção para uma resposta de esclarecimento;
-3. caso contrário, chame o serviço de dados e passe o resultado no contexto ou para o formatador da função;
-4. trate resultados vazios e erros de validação explicitamente;
-5. não registre como solicitação sem função algo que agora está implementado.
+1. Interprete a mensagem com o parser.
+2. Coloque a intenção no contexto.
+3. Se os parâmetros forem válidos, chame o método do `DataService` e coloque o resultado no contexto.
+4. Passe os filtros ativos do painel quando a operação depender deles.
 
-Em `answer_chat`, retorne uma resposta direta e reproduzível para operações determinísticas. Use o Gemini para linguagem natural quando for apropriado, mas não como substituto da execução da função.
+Em `answer_chat` no `backend/chat_service.py`, formate uma resposta determinística para a intenção. Trate resultados vazios e esclarecimentos com mensagens claras; não dependa do Gemini para executar cálculos que o backend já implementa.
 
-### 5. Conecte API e interface, se necessário
+O fluxo de `max_column_value` em `parse_data_request`, `chat` e `_data_answer` é um exemplo existente dessa integração.
 
-Se a operação precisar ser chamada diretamente ou receber muitos parâmetros, crie/estenda um endpoint em `backend/main.py` e documente a entrada e saída.
+### 5. Atualize somente as partes necessárias
 
-Se a solicitação atualizar um gráfico ou outro componente do dashboard:
+- **Resposta somente em texto:** não precisa alterar o frontend nem criar endpoint.
+- **Novo gráfico ou mudança no painel:** atualize a intenção e a renderização em `frontend/assets/app.js`. Reutilize os endpoints existentes quando possível; valide a resposta HTTP antes de atualizar o painel. O frontend só deve tratar como gráfico uma intenção que inclua `chart_type`.
+- **Novo endpoint público ou entrada própria:** crie ou estenda a rota em `backend/main.py`.
+- **Registro de solicitações:** verifique a condição de logging em `main.py`. Se a solicitação reconhecida ainda for classificada como não mapeada, atualize as palavras-chave/categorias e `available_functions` em `backend/chat_request_logger.py`.
+- **Comportamento visível novo:** atualize a documentação de uso correspondente.
 
-- inclua os parâmetros da visualização na intenção retornada;
-- implemente a chamada e renderização em `frontend/assets/app.js`;
-- valide a resposta HTTP antes de atualizar a interface;
-- apresente títulos e rótulos compatíveis com as colunas escolhidas.
+## Testes e validação
 
-Para funções que apenas respondem com texto, não é necessário alterar a interface.
+Adicione testes unitários para a operação de dados e para parser/resposta; adicione teste de API para confirmar a integração. Cubra parâmetros válidos, ausentes ou inválidos e resultados sem dados. Se alterar gráficos ou logging, teste esses caminhos também.
 
-### 6. Atualize o classificador de solicitações pendentes
-
-Revise `backend/chat_request_logger.py`:
-
-- atualize as palavras-chave/categorias se a nova capacidade exigir uma categoria;
-- inclua o nome real da função em `available_functions`;
-- confirme que pedidos reconhecidos não são gravados como `unmapped_request`;
-- mantenha os campos de classificação úteis para analisar pedidos futuros.
-
-### 7. Teste ponta a ponta
-
-Adicione testes:
-
-- unitários para a operação no serviço de dados;
-- unitários para o parser e a resposta do chat;
-- de API para parâmetros válidos, ausentes e resultados não encontrados;
-- para garantir que a intenção implementada não seja adicionada ao log de solicitações sem função;
-- para a interface, se o dashboard for atualizado.
-
-Rode a suíte completa com:
+Execute a suíte:
 
 ```powershell
 python -m pytest
 ```
-
-## Checklist de revisão
-
-- [ ] A operação está implementada no serviço adequado e tem parâmetros claros.
-- [ ] O chat identifica a intenção sem confundi-la com outras.
-- [ ] Parâmetros ausentes e dados inexistentes geram respostas compreensíveis.
-- [ ] O endpoint e a interface foram atualizados quando necessário.
-- [ ] O logger não classifica a função implementada como não mapeada.
-- [ ] Testes unitários e de integração cobrem o fluxo.
-- [ ] `README.md` ou `Atualizacao.md` foi atualizado se o uso visível do produto mudou.

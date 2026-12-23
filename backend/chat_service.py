@@ -5,6 +5,8 @@ from typing import Optional
 
 import httpx
 
+from .data_service import NUMERIC_COLUMNS
+
 
 COLUMN_ALIASES = {
     "study_hours_per_day": "Study_Hours_Per_Day",
@@ -54,11 +56,38 @@ UNSUPPORTED_CHART_WORDS = {
 }
 
 SEARCH_WORDS = ("aluno", "estudante", "student", "student_id", "id do aluno")
+MAX_IDS_IN_CHAT = 20
+COLUMN_LABELS = {
+    "Study_Hours_Per_Day": "horas de estudo por dia",
+    "Attendance_Percentage": "presença",
+    "AI_Tools_Usage_Hours": "horas de uso de IA",
+    "Sleep_Hours_Per_Night": "horas de sono por noite",
+    "Previous_GPA": "GPA anterior",
+    "Final_Exam_Score": "nota final",
+}
 
 
 def _normalize(text: str) -> str:
     normalized = unicodedata.normalize("NFKD", text.casefold())
     return "".join(character for character in normalized if not unicodedata.combining(character))
+
+
+def _mentioned_columns(text: str) -> list[str]:
+    found = []
+    matched_spans = []
+    for alias in sorted(COLUMN_ALIASES, key=len, reverse=True):
+        normalized_alias = _normalize(alias)
+        for match in re.finditer(re.escape(normalized_alias), text):
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in matched_spans
+            ):
+                continue
+            matched_spans.append(match.span())
+            column = COLUMN_ALIASES[alias]
+            if column not in found:
+                found.append(column)
+    return found
 
 
 def parse_chart_request(message: str) -> Optional[dict]:
@@ -115,6 +144,112 @@ def parse_search_request(message: str) -> Optional[dict]:
     return None
 
 
+def parse_data_request(message: str) -> Optional[dict]:
+    text = _normalize(message)
+    if parse_chart_request(message):
+        return None
+
+    has_student = re.search(r"\b(?:alunos?|estudantes?|students?)\b", text)
+    if has_student:
+        if re.search(r"\bquant[oa]s?\b", text):
+            return {"intent": "student_count"}
+
+        if re.search(r"\b(?:ids?|identificadores?)\b", text):
+            return {"intent": "student_ids"}
+
+    average_request = re.search(r"\b(?:media|average|mean)\b", text)
+    comparison_request = re.search(
+        r"\b(?:comparar|compare|comparacao|comparison|correlacao)\b", text
+    )
+    if average_request and not comparison_request:
+        columns = _mentioned_columns(text)
+        intent = {"intent": "average_column_value"}
+        if len(columns) != 1:
+            return {**intent, "needs_clarification": True}
+        column = columns[0]
+        if column not in NUMERIC_COLUMNS:
+            return {**intent, "needs_clarification": True, "invalid_column": column}
+        return {**intent, "column": column}
+
+    max_request = re.search(
+        r"\b(?:maior (?:valor|nota|presenca|frequencia|uso|gpa|pontuacao|score|horas?)|"
+        r"(?:valor|nota|presenca|frequencia|uso|gpa|pontuacao|score|horas?)\s+maxim[oa]|"
+        r"maxim[oa]|maximum|highest)\b|mais (?:alto|alta)",
+        text,
+    )
+    if not max_request:
+        return None
+
+    column = next(iter(_mentioned_columns(text)), None)
+    intent = {"intent": "max_column_value"}
+    if column is None:
+        return {**intent, "needs_clarification": True}
+    if column not in NUMERIC_COLUMNS:
+        return {**intent, "needs_clarification": True, "invalid_column": column}
+    return {**intent, "column": column}
+
+
+def _data_answer(context: dict) -> Optional[dict]:
+    intent = context.get("data_intent")
+    if not intent:
+        return None
+
+    intent_name = intent["intent"]
+    if intent.get("needs_clarification"):
+        numeric_columns = ", ".join(COLUMN_LABELS.values())
+        if intent.get("invalid_column"):
+            return {
+                "answer": (
+                    f"{intent['invalid_column']} não é uma coluna numérica. "
+                    f"Escolha uma destas: {numeric_columns}."
+                ),
+                "intent": intent,
+            }
+        return {
+            "answer": (
+                f"Informe uma coluna numérica. Opções: {numeric_columns}."
+            ),
+            "intent": intent,
+        }
+
+    result = context.get("data_result")
+    if intent_name == "student_count":
+        return {
+            "answer": f"A base contém {len(result or [])} alunos.",
+            "intent": intent,
+        }
+    if intent_name == "student_ids":
+        student_ids = result or []
+        if not student_ids:
+            answer = "Não encontrei identificadores de alunos na base."
+        else:
+            shown_ids = student_ids[:MAX_IDS_IN_CHAT]
+            answer = f"A base contém {len(student_ids)} alunos. IDs: {', '.join(shown_ids)}."
+            if len(student_ids) > MAX_IDS_IN_CHAT:
+                answer = (
+                    f"A base contém {len(student_ids)} alunos. "
+                    f"Exibindo os primeiros {MAX_IDS_IN_CHAT} IDs: {', '.join(shown_ids)}."
+                )
+        return {"answer": answer, "intent": intent}
+
+    value = result
+    label = COLUMN_LABELS[intent["column"]]
+    if intent_name == "average_column_value":
+        answer = (
+            f"Não há valores disponíveis para calcular a média de {label}."
+            if value is None
+            else f"A média de {label} é {value:.2f}."
+        )
+        return {"answer": answer, "intent": intent}
+
+    answer = (
+        f"Não há valores disponíveis para {label}."
+        if value is None
+        else f"O maior valor de {label} é {value:g}."
+    )
+    return {"answer": answer, "intent": intent}
+
+
 def _search_answer(context: dict) -> Optional[dict]:
     search_intent = context.get("search_intent")
     if not search_intent:
@@ -128,7 +263,7 @@ def _search_answer(context: dict) -> Optional[dict]:
     result = context.get("search_result")
     if result is None:
         return {
-            "answer": f"Não encontrei o aluno {search_intent['student_id']} na base de dados.",
+            "answer": f"Não encontrei o aluno {search_intent['student_id']} na base de dados, tente novamente com esse formato: S00001.",
             "intent": search_intent,
         }
 
@@ -150,8 +285,11 @@ def _search_answer(context: dict) -> Optional[dict]:
         "intent": search_intent,
     }
 
-
 async def answer_chat(message: str, context: dict) -> dict:
+    data_answer = _data_answer(context)
+    if data_answer:
+        return data_answer
+
     search_answer = _search_answer(context)
     if search_answer:
         return search_answer
@@ -162,7 +300,7 @@ async def answer_chat(message: str, context: dict) -> dict:
             "answer": (
                 "Informe o identificador do aluno que deseja consultar, por exemplo: aluno S00001."
                 if search_intent.get("needs_clarification")
-                else f"Não encontrei o aluno {search_intent['student_id']} na base de dados."
+                else f"Não encontrei o aluno {search_intent['student_id']} na base de dados, tente novamente com esse formato: S00001."
             ),
             "intent": search_intent,
         }

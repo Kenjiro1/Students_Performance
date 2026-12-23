@@ -185,3 +185,38 @@ class DataService:
             if str(row["Student_ID"]).strip().casefold() == normalized_id:
                 return row
         return None
+
+    def get_student_ids(self) -> list[str]:
+        return sorted({row["Student_ID"] for row in self.data if row["Student_ID"] is not None})
+
+    def get_students_max_column_value(
+        self,
+        column: str,
+        purpose: Optional[str] = None,
+        score_min: Optional[float] = None,
+        score_max: Optional[float] = None,
+    ) -> Optional[float]:
+        if column not in NUMERIC_COLUMNS:
+            raise ValueError("Column must be a numeric dataset column.")
+        values = [
+            row[column]
+            for row in self.filtered(purpose, score_min, score_max)
+            if row[column] is not None
+        ]
+        return max(values) if values else None
+
+    def get_average_statistics(
+        self,
+        column: str,
+        purpose: Optional[str] = None,
+        score_min: Optional[float] = None,
+        score_max: Optional[float] = None,
+    ) -> Optional[float]:
+        if column not in NUMERIC_COLUMNS:
+            raise ValueError("Column must be a numeric dataset column.")
+        values = [
+            row[column]
+            for row in self.filtered(purpose, score_min, score_max)
+            if row[column] is not None
+        ]
+        return sum(values) / len(values) if values else None

@@ -16,11 +16,16 @@ _CATEGORY_KEYWORDS = {
         "plot", "boxplot", "box plot", "heatmap", "heat map", "line chart",
         "grafico de linha", "grafico de area",
     ),
-    "student_lookup": SEARCH_WORDS + ("buscar", "busque", "procure", "pesquise"),
+    "student_lookup": SEARCH_WORDS + (
+        "buscar", "busque", "procure", "pesquise", "ids dos alunos",
+        "listar ids", "quantos alunos",
+    ),
     "data_analysis": (
         "media", "average", "soma", "sum", "total", "quantos", "contagem",
         "correlacao", "comparar", "compare", "comparacao", "tendencia",
         "previsao", "predict", "exportar", "download", "filtrar", "filter",
+        "maior valor", "maior nota", "valor maximo", "nota maxima",
+        "maximum", "highest",
     ),
 }
 
@@ -75,7 +80,13 @@ class ChatRequestLogger:
             ),
             "detected_student_id": search_intent.get("student_id") if search_intent else None,
             "active_filters": filters,
-            "available_functions": ["search_student", "create_chart"],
+            "available_functions": [
+                "search_student",
+                "create_chart",
+                "get_student_ids",
+                "get_students_max_column_value",
+                "get_average_statistics",
+            ],
             "review_status": "pending",
         }
 
