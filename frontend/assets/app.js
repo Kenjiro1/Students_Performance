@@ -10,6 +10,22 @@ const labels = {
 };
 const purposeFilter = document.querySelector("#purposeFilter");
 const scoreFilter = document.querySelector("#scoreFilter");
+let csrfToken = "";
+
+async function initializeSession() {
+  const response = await fetch(`${API}/auth/me`);
+  if (!response.ok) {
+    window.location.replace("/login");
+    return false;
+  }
+  const session = await response.json();
+  csrfToken = session.csrf_token;
+  document.querySelector("#currentUsername").textContent = session.user.username;
+  document.querySelector("#currentRole").textContent = session.user.role === "admin" ? "Administrador" : "Usuário";
+  const isAdmin = session.user.role === "admin";
+  document.querySelector("#adminNav").hidden = !isAdmin;
+  return true;
+}
 
 function queryString() {
   const params = new URLSearchParams();
@@ -249,6 +265,18 @@ document.querySelector("#clearFilters").addEventListener("click", () => {
   loadDashboard();
 });
 document.querySelector("#refreshButton").addEventListener("click", loadDashboard);
+document.querySelector("#logoutButton").addEventListener("click", async () => {
+  try {
+    const response = await fetch(`${API}/auth/logout`, {
+      method: "POST",
+      headers: { "X-CSRF-Token": csrfToken },
+    });
+    if (!response.ok) throw new Error("Não foi possível encerrar a sessão.");
+    window.location.assign("/login");
+  } catch (error) {
+    addMessage(error.message, "assistant");
+  }
+});
 
 const chatPanel = document.querySelector("#chatPanel");
 const chatLauncher = document.querySelector("#chatLauncher");
@@ -290,7 +318,7 @@ document.querySelector("#chatForm").addEventListener("submit", async (event) => 
   try {
     const response = await fetch(`${API}/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
       body: JSON.stringify({
         message,
         purpose: purposeFilter.value || null,
@@ -332,6 +360,7 @@ function addMessage(text, role) {
 
 (async () => {
   try {
+    if (!await initializeSession()) return;
     await loadMetadata();
     await loadDashboard();
   } catch (error) {

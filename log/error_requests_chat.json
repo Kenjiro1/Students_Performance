@@ -22,6 +22,34 @@
         "create_chart"
       ],
       "review_status": "pending"
+    },
+    {
+      "request_id": "3d034792-bf0c-42b8-9595-476a13f31e00",
+      "received_at": "2026-12-23T23:00:08.656047+00:00",
+      "message": "Quem são os alunos com os melhores desempenhos/ notas máximas na prova final?",
+      "category": "unmapped_request",
+      "requested_capability": "student_lookup",
+      "detected_keywords": [
+        "aluno"
+      ],
+      "mentioned_columns": [
+        "Final_Exam_Score"
+      ],
+      "detected_chart_type": null,
+      "detected_student_id": null,
+      "active_filters": {
+        "purpose": null,
+        "score_min": null,
+        "score_max": null
+      },
+      "available_functions": [
+        "search_student",
+        "create_chart",
+        "get_student_ids",
+        "get_students_max_column_value",
+        "get_average_statistics"
+      ],
+      "review_status": "pending"
     }
   ]
 }

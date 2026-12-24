@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1C418A">
+  <title>Administração | Students Performance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/admin.js" defer></script>
+</head>
+<body class="admin-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Students Performance, início">
+        <span class="brand-mark">S</span>
+        <span><strong>Students</strong><small>PERFORMANCE</small></span>
+      </a>
+      <div class="nav-caption">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Navegação principal">
+        <a class="nav-link" href="/analytics"><span class="nav-icon">◫</span><span>Analytics</span></a>
+        <a class="nav-link active" href="/admin" aria-current="page"><span class="nav-icon">▤</span><span>Revisão de logs</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-note"><span class="note-dot"></span><span>Área administrativa<br><strong>Revisão de solicitações</strong></span></div>
+        <div class="profile"><div class="profile-avatar">A</div><div><strong id="adminUsername">Administrador</strong><small>Admin</small></div></div>
+      </div>
+    </aside>
+
+    <main class="main-content admin-content">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Workspace</span><span class="crumb-sep">/</span><strong>Administração</strong></div>
+        <div class="topbar-right"><button class="icon-button" id="adminRefresh" aria-label="Atualizar logs" title="Atualizar">↻</button><button class="logout-button" id="logoutButton">Sair</button></div>
+      </header>
+
+      <section class="page-heading admin-heading">
+        <div><p class="eyebrow">ADMINISTRAÇÃO</p><h1>Revisão de solicitações</h1><p class="subtitle">Organize perguntas sem função mapeada, classifique e acompanhe a revisão.</p></div>
+      </section>
+
+      <p class="admin-feedback" id="adminFeedback" role="status" aria-live="polite"></p>
+
+      <section class="admin-stats" aria-label="Resumo das solicitações">
+        <article class="admin-stat"><span>Total de solicitações</span><strong id="totalLogs">—</strong></article>
+        <article class="admin-stat"><span>Tipo unmapped_request</span><strong id="unmappedLogs">—</strong></article>
+        <article class="admin-stat"><span>Com tag administrativa</span><strong id="taggedLogs">—</strong></article>
+        <article class="admin-stat"><span>Pendentes</span><strong id="pendingLogs">—</strong></article>
+      </section>
+
+      <section class="capability-panel">
+        <div class="section-heading"><div><h2>Classificação sugerida</h2><p>Contagem por requested_capability original do log</p></div></div>
+        <div id="capabilityCounts" class="capability-counts"></div>
+      </section>
+
+      <section class="kanban-board" id="kanbanBoard" aria-label="Quadro de revisão de solicitações">
+        <section class="kanban-column" data-status="pending">
+          <header><h2>Pendente</h2><span class="lane-count" id="count-pending">0</span></header>
+          <div class="kanban-cards" id="lane-pending"></div>
+        </section>
+        <section class="kanban-column" data-status="in_progress">
+          <header><h2>Em andamento</h2><span class="lane-count" id="count-in_progress">0</span></header>
+          <div class="kanban-cards" id="lane-in_progress"></div>
+        </section>
+        <section class="kanban-column" data-status="resolved">
+          <header><h2>Resolvido</h2><span class="lane-count" id="count-resolved">0</span></header>
+          <div class="kanban-cards" id="lane-resolved"></div>
+        </section>
+      </section>
+
+      <section class="admin-management-grid">
+        <article class="management-panel">
+          <div class="section-heading"><div><h2>Categorias e tags</h2><p>Crie tags e atribua uma por solicitação.</p></div></div>
+          <form id="categoryForm" class="inline-form">
+            <label class="sr-only" for="categoryName">Nova categoria</label>
+            <input id="categoryName" name="name" maxlength="40" placeholder="Nome da categoria" required>
+            <button class="primary-button compact-button" type="submit">Adicionar</button>
+          </form>
+          <ul id="categoryList" class="category-list"></ul>
+        </article>
+        <article class="management-panel">
+          <div class="section-heading"><div><h2>Contas</h2><p>Crie acessos e controle papéis.</p></div></div>
+          <form id="userForm" class="user-form">
+            <label>Usuário<input name="username" minlength="3" maxlength="64" required></label>
+            <label>Senha inicial<input name="password" type="password" minlength="12" maxlength="256" required></label>
+            <label>Papel<select name="role"><option value="user">Usuário</option><option value="admin">Admin</option></select></label>
+            <button class="primary-button compact-button" type="submit">Criar conta</button>
+          </form>
+          <div class="user-table-wrap">
+            <table class="user-table"><thead><tr><th>USUÁRIO</th><th>PAPEL</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="userRows"></tbody></table>
+          </div>
+        </article>
+      </section>
+      <footer class="footer"><span>Students Performance Admin</span><span>Estados de revisão independentes das tags</span></footer>
+    </main>
+  </div>
+
+  <dialog id="logDetails" class="json-dialog">
+    <div class="dialog-heading"><div><p class="eyebrow">DETALHES</p><h2>Solicitação em JSON</h2></div><button class="icon-button" id="closeDetails" aria-label="Fechar">×</button></div>
+    <pre id="logJson"></pre>
+  </dialog>
+</body>
+</html>

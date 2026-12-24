@@ -1,0 +1,74 @@
+{
+  "project": "Students Performance",
+  "components": {
+    "backend": {
+      "main.py": {
+        "create_app": "Configura FastAPI, SQLite, bootstrap do administrador e rotas; revalida páginas e scripts de navegação para evitar cache desatualizado.",
+        "configure_initial_admin": "Cria o administrador configurado no .env ou sincroniza a senha da conta se ela já for administradora.",
+        "ChatRequest": "Modelo de entrada para perguntas do chat."
+      },
+      "database.py": {
+        "AppDatabase": [
+          "Inicializa e migra dados JSON para SQLite.",
+          "Persiste contas, sessões, logs, status e categorias."
+        ]
+      },
+      "auth_service.py": {
+        "AuthService": "Cria/verifica usuários e sessões; funções hash_password e verify_password."
+      },
+      "auth_routes.py": {
+        "routes": [
+          "POST /api/auth/login",
+          "GET /api/auth/me",
+          "POST /api/auth/logout"
+        ],
+        "dependencies": [
+          "current_session",
+          "require_user",
+          "require_admin",
+          "require_csrf"
+        ]
+      },
+      "admin_routes.py": {
+        "routes": [
+          "/api/admin/summary",
+          "/api/admin/logs",
+          "/api/admin/categories",
+          "/api/admin/users"
+        ],
+        "responsibility": "Revisão, categorização e gestão de contas, somente para administradores."
+      },
+      "data_service.py": {
+        "DataService": "Carrega e consulta o CSV de estudantes para Analytics."
+      },
+      "chat_service.py": {
+        "answer_chat": "Formata intenções determinísticas ou consulta o Gemini como fallback."
+      },
+      "chat_request_logger.py": {
+        "ChatRequestLogger": "Classifica pedidos sem função e grava no SQLite do app."
+      }
+    },
+    "frontend": {
+      "login.html": "Tela de login.",
+      "assets/login.js": "Envio de credenciais e navegação baseada no papel.",
+      "index.html": "Dashboard Analytics para usuários autenticados, com navegação de retorno à revisão de logs para administradores.",
+      "assets/app.js": "Filtros, gráficos, tabela, chat e visibilidade da navegação administrativa; envia CSRF nas operações POST.",
+      "admin.html": "Painel de logs, Kanban e gestão de usuários/categorias.",
+      "assets/admin.js": "Carrega o painel, move logs, atribui tags e gerencia contas.",
+      "assets/styles.css": "Tema visual compartilhado e estilos responsivos."
+    },
+    "persistence": {
+      "default": "data/app.sqlite3",
+      "bootstrap": "INITIAL_ADMIN_USERNAME e INITIAL_ADMIN_PASSWORD no .env; configura ou sincroniza a senha do administrador na inicialização.",
+      "legacy_import": "log/error_requests_chat.json, importado por request_id sem duplicação"
+    },
+    "tests": {
+      "test_api.py": "Rotas do dashboard, retorno administrativo no Analytics, cache dos assets e integrações do chat.",
+      "test_admin.py": "Papéis, painel de logs, tags e gestão de contas.",
+      "test_database.py": "Migração idempotente de logs.",
+      "test_database.py bootstrap cases": "Criação do administrador configurado e sincronização da senha para uma conta existente.",
+      "test_chat_service.py": "Parsing e respostas do chat.",
+      "test_data_service.py": "Consultas CSV."
+    }
+  }
+}

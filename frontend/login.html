@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1C418A">
+  <title>Entrar | Students Performance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="assets/login.js" defer></script>
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <a class="brand login-brand" href="/login" aria-label="Students Performance">
+      <span class="brand-mark">S</span>
+      <span><strong>Students</strong><small>PERFORMANCE</small></span>
+    </a>
+    <p class="eyebrow">WORKSPACE</p>
+    <h1>Acesse sua conta</h1>
+    <p class="login-description">Entre para consultar o painel ou gerenciar as solicitações do chat.</p>
+    <form id="loginForm">
+      <label class="login-field">Usuário<input name="username" autocomplete="username" required maxlength="64"></label>
+      <label class="login-field">Senha<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+      <p class="form-feedback" id="loginFeedback" role="alert"></p>
+      <button class="primary-button" type="submit" id="loginButton">Entrar</button>
+    </form>
+  </main>
+</body>
+</html>

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 from .chat_service import COLUMN_ALIASES, SEARCH_WORDS
+from .database import AppDatabase
 
 
 _WRITE_LOCK = threading.Lock()
@@ -36,8 +37,9 @@ def _normalize(text: str) -> str:
 
 
 class ChatRequestLogger:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, database: Optional[AppDatabase] = None) -> None:
         self.path = path
+        self.database = database
 
     def log_unmatched(
         self,
@@ -89,6 +91,10 @@ class ChatRequestLogger:
             ],
             "review_status": "pending",
         }
+
+        if self.database is not None:
+            self.database.insert_log(record)
+            return record
 
         with _WRITE_LOCK:
             self.path.parent.mkdir(parents=True, exist_ok=True)

@@ -3,3 +3,5 @@ __pycache__/
 .pytest_cache/
 .env
 *.py[cod]
+*.sqlite3
+*.sqlite3-*
